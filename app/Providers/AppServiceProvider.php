@@ -4,6 +4,11 @@ namespace App\Providers;
 
 use App\Models\Category;
 use App\Models\Favorite;
+use App\Models\Product;
+use App\Models\ProductImage;
+use App\Observers\CategoryObserver;
+use App\Observers\ProductImageObserver;
+use App\Observers\ProductObserver;
 use App\Services\CartService;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Event;
@@ -28,12 +33,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Category::observe(CategoryObserver::class);
+        Product::observe(ProductObserver::class);
+        ProductImage::observe(ProductImageObserver::class);
+
         // Transport Brevo par API HTTPS plutôt que par SMTP (voir config/mail.php, mailer
         // "brevo") — certains hébergeurs (dont Render) bloquent ou perturbent les connexions
         // SMTP sortantes (port 587), jamais les appels HTTPS. Ce mailer n'est utilisé que si
         // MAIL_MAILER=brevo ; le mailer "smtp" existant reste disponible tel quel.
         Mail::extend('brevo', function (array $config) {
-            return (new BrevoTransportFactory())->create(
+            return (new BrevoTransportFactory)->create(
                 new Dsn('brevo+api', 'default', $config['key'] ?? null)
             );
         });

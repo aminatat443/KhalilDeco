@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Mail\OrderConfirmationMail;
+use App\Models\Cart;
 use App\Models\Coupon;
 use App\Models\Delivery;
+use App\Models\GuestCart;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentAttempt;
@@ -44,9 +46,17 @@ class OrderService
      * son tarif sont figés sur la commande au moment de la création (delivery_zone/delivery_fee)
      * : une modification ultérieure de la zone n'affecte jamais les commandes déjà passées.
      */
-    public function createFromCart(array $customer, array $delivery, string $paymentMethod, Delivery $deliveryZone, ?Coupon $coupon = null): Order
+    public function createFromCart(
+        array $customer,
+        array $delivery,
+        string $paymentMethod,
+        Delivery $deliveryZone,
+        ?Coupon $coupon = null,
+        ?array $cartItems = null,
+        bool $clearCart = true,
+    ): Order
     {
-        $items = $this->cart->items();
+        $items = $cartItems ?? $this->cart->items();
 
         if (empty($items)) {
             throw new RuntimeException('Le panier est vide.');
@@ -111,7 +121,9 @@ class OrderService
                 ]);
             }
 
-            $this->cart->clear();
+            if ($clearCart) {
+                $this->cart->clear();
+            }
 
             return $order;
         });
@@ -124,9 +136,18 @@ class OrderService
      * l'IPN (voir createFromAttempt), qui arrive côté serveur sans panier de session disponible.
      * Le panier n'est PAS vidé ici — seulement à la création réelle de la commande.
      */
-    public function createAttempt(array $customer, array $delivery, string $paymentMethod, Delivery $deliveryZone, ?Coupon $coupon = null): PaymentAttempt
+    public function createAttempt(
+        array $customer,
+        array $delivery,
+        string $paymentMethod,
+        Delivery $deliveryZone,
+        ?Coupon $coupon = null,
+        ?int $guestCartId = null,
+        ?int $apiCartUserId = null,
+        ?array $cartItems = null,
+    ): PaymentAttempt
     {
-        $items = $this->cart->items();
+        $items = $cartItems ?? $this->cart->items();
 
         if (empty($items)) {
             throw new RuntimeException('Le panier est vide.');
@@ -153,6 +174,8 @@ class OrderService
             'customer_phone' => $customer['phone'],
             'customer_email' => $customer['email'],
             'user_id' => $customer['user_id'] ?? null,
+            'guest_cart_id' => $guestCartId,
+            'api_cart_user_id' => $apiCartUserId,
             'payment_method' => $paymentMethod,
             'subtotal' => $subtotal,
             'discount' => $discount,
@@ -224,6 +247,14 @@ class OrderService
                     'order_id' => $order->id,
                     'user_id' => $attempt->user_id,
                 ]);
+            }
+
+            if ($attempt->guest_cart_id) {
+                GuestCart::whereKey($attempt->guest_cart_id)->delete();
+            }
+
+            if ($attempt->api_cart_user_id) {
+                Cart::where('user_id', $attempt->api_cart_user_id)->delete();
             }
 
             if ($attempt->user_id && ($user = $attempt->user)) {

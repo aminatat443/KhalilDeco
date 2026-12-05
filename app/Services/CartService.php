@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Cart;
+use App\Models\GuestCart;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Support\Facades\Auth;
@@ -66,10 +67,36 @@ class CartService
     public function clear(): void
     {
         Session::forget(self::SESSION_KEY);
+        $guestCartId = Session::pull('api_guest_cart_id');
+        $apiUserId = Session::pull('api_cart_user_id');
+
+        if ($guestCartId) {
+            GuestCart::whereKey($guestCartId)->delete();
+        }
+
+        if ($apiUserId) {
+            Cart::where('user_id', $apiUserId)->delete();
+        }
 
         if (Auth::check()) {
             Cart::where('user_id', Auth::id())->delete();
         }
+    }
+
+    public function replace(array $cart, ?int $guestCartId = null, ?int $apiUserId = null): void
+    {
+        Session::put(self::SESSION_KEY, $cart);
+        if ($guestCartId) {
+            Session::put('api_guest_cart_id', $guestCartId);
+        } else {
+            Session::forget('api_guest_cart_id');
+        }
+        if ($apiUserId) {
+            Session::put('api_cart_user_id', $apiUserId);
+        } else {
+            Session::forget('api_cart_user_id');
+        }
+        $this->syncPersisted($cart);
     }
 
     /**
@@ -111,9 +138,19 @@ class CartService
      */
     public function items(): array
     {
+        return $this->hydrate($this->raw());
+    }
+
+    public function itemsFor(array $cart): array
+    {
+        return $this->hydrate($cart);
+    }
+
+    private function hydrate(array $cart): array
+    {
         $items = [];
 
-        foreach ($this->raw() as $key => $quantity) {
+        foreach ($cart as $key => $quantity) {
             [$productId, $variantId] = $this->parseKey($key);
 
             $product = Product::find($productId);
@@ -152,7 +189,12 @@ class CartService
      */
     public function summary(): array
     {
-        $items = $this->items();
+        return $this->summaryFor($this->raw());
+    }
+
+    public function summaryFor(array $cart): array
+    {
+        $items = $this->hydrate($cart);
 
         return [
             'items' => array_map(function (array $item) {
@@ -164,6 +206,7 @@ class CartService
                     'needs_variant' => $needsVariant,
                     'variant_options' => $needsVariant ? $this->variantOptions($item['product']) : null,
                     'name' => $item['product']->name,
+                    'slug' => $item['product']->slug,
                     'image' => $item['product']->images->first()?->url,
                     'variant_label' => $item['variant']?->labelOrNull(),
                     'quantity' => $item['quantity'],

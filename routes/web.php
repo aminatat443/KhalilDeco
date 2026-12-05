@@ -92,6 +92,7 @@ Route::middleware('auth')->prefix('notifications')->name('notifications.')->grou
 });
 
 Route::get('/panier', [CartController::class, 'index'])->name('cart.index');
+Route::get('/panier/transfert/{token}', \App\Http\Controllers\CartHandoffController::class)->name('cart.transfer');
 Route::post('/panier/ajouter', [CartController::class, 'store'])->name('cart.add');
 Route::post('/panier/variante', [CartController::class, 'assignVariant'])->name('cart.assignVariant');
 Route::post('/panier/retirer', [CartController::class, 'destroy'])->name('cart.remove');

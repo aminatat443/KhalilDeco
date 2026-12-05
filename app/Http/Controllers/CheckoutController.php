@@ -143,6 +143,8 @@ class CheckoutController extends Controller
                     paymentMethod: $data['payment_method'],
                     deliveryZone: $delivery,
                     coupon: $coupon,
+                    guestCartId: $request->session()->get('api_guest_cart_id'),
+                    apiCartUserId: $request->session()->get('api_cart_user_id'),
                 );
             } catch (RuntimeException $e) {
                 return back()->withErrors(['cart' => $e->getMessage()]);

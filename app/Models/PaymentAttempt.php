@@ -13,6 +13,8 @@ class PaymentAttempt extends Model
         'customer_phone',
         'customer_email',
         'user_id',
+        'guest_cart_id',
+        'api_cart_user_id',
         'payment_method',
         'subtotal',
         'discount',

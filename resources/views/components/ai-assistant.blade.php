@@ -1,6 +1,6 @@
 {{-- Aide flottante (WhatsApp + Assistant IA) — disponible sur tout le site --}}
 @php
-    $assistantWhatsappDigits = preg_replace('/\D/', '', \App\Models\Setting::current()->shop_phone ?? '');
+    $assistantWhatsappDigits = preg_replace('/\D/', '', \App\Models\Setting::current()->shop_phone ?: '76 932 19 02');
     if (strlen($assistantWhatsappDigits) === 9) {
         $assistantWhatsappDigits = '221'.$assistantWhatsappDigits;
     }

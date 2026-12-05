@@ -33,7 +33,7 @@ class PayDunyaService
      * PayDunya. N'échoue jamais par exception (erreur réseau/API) — renvoie
      * ['success' => false, 'message' => ...] pour laisser l'appelant proposer une alternative.
      */
-    public function createPayment(Order $order): array
+    public function createPayment(Order $order, bool $frontendReturn = false): array
     {
         $keys = $this->keys();
 
@@ -82,8 +82,8 @@ class PayDunyaService
                 'ref_command' => $refCommand,
             ],
             'actions' => [
-                'cancel_url' => $this->returnUrl('cancel_url', 'paydunya.cancel', $order),
-                'return_url' => $this->returnUrl('success_url', 'paydunya.success', $order),
+                'cancel_url' => $this->returnUrl('cancel_url', 'paydunya.cancel', $order, $frontendReturn),
+                'return_url' => $this->returnUrl('success_url', 'paydunya.success', $order, $frontendReturn),
                 'callback_url' => config('services.paydunya.callback_url') ?: route('paydunya.callback'),
             ],
         ];
@@ -207,16 +207,21 @@ class PayDunyaService
         return $order->order_number.'-'.str_pad((string) $attempt, 2, '0', STR_PAD_LEFT);
     }
 
-    private function returnUrl(string $configKey, string $routeName, Order $order): string
+    private function returnUrl(string $configKey, string $routeName, Order $order, bool $frontendReturn = false): string
     {
         $configured = config('services.paydunya.'.$configKey);
 
         if ($configured) {
             $separator = str_contains($configured, '?') ? '&' : '?';
 
-            return $configured.$separator.'ref='.$order->order_number;
+            return $configured.$separator.http_build_query([
+                'ref' => $order->order_number,
+                ...($frontendReturn ? ['frontend' => '1'] : []),
+            ]);
         }
 
-        return route($routeName, $order);
+        $url = route($routeName, $order);
+
+        return $frontendReturn ? $url.'?frontend=1' : $url;
     }
 }

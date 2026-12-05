@@ -1,26 +1,35 @@
-# KhalilShop
+# Khalil Déco — backend Laravel
 
-Boutique e-commerce Mode & Lifestyle (vêtements, chaussures, accessoires, décoration maison) pour le marché Sénégal / Afrique de l'Ouest.
+Ce dépôt contient l'API et le back-office Laravel. Le frontend React est maintenu dans le dépôt
+frère `khalil-deco-frontend`.
 
-Stack : Laravel + Blade + Tailwind CSS + Alpine.js, PostgreSQL, Cloudinary (à intégrer).
+## Installation locale
 
-Voir [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md) et [docs/SPEC.md](docs/SPEC.md) pour le cahier des charges complet et l'état d'avancement détaillé.
-
-## Installation
-
-```bash
+```sh
 composer install
-npm install
-
 cp .env.example .env
 php artisan key:generate
-
 php artisan migrate --seed
 php artisan storage:link
-
-npm run build   # ou npm run dev en développement
 php artisan serve
 ```
+
+Le backend utilise aussi Vite pour les ressources Blade du back-office :
+
+```sh
+npm install
+npm run build
+```
+
+Configurer `FRONTEND_URL` avec l'origine du frontend. Pour déployer sur Render, utiliser ce dépôt
+à sa racine : le Dockerfile et le contexte de build se trouvent ici.
+
+Après avoir configuré les identifiants Cloudflare R2, publier une première fois les médias et le
+snapshot public avec `php artisan public-content:publish`. Les changements de produits et d'images
+mettent ensuite le snapshot à jour automatiquement.
+
+Voir [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md) et [docs/SPEC.md](docs/SPEC.md)
+pour le cahier des charges complet et l'état d'avancement détaillé.
 
 ## Comptes de test
 

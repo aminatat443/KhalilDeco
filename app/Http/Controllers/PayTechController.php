@@ -31,6 +31,18 @@ class PayTechController extends Controller
 
         abort_unless($attempt, 404);
 
+        if ($request->query('frontend') === '1') {
+            $frontendUrl = rtrim((string) config('cors.allowed_origins.0'), '/');
+
+            return redirect()->away($frontendUrl.'/commande/tentative/'.rawurlencode($attempt->reference));
+        }
+
+        if ($request->query('frontend') === '1') {
+            $frontendUrl = rtrim((string) config('cors.allowed_origins.0'), '/');
+
+            return redirect()->away($frontendUrl.'/commande/tentative/'.rawurlencode($attempt->reference));
+        }
+
         if ($attempt->status === 'success' && $attempt->order_id) {
             return redirect()->route('checkout.confirmation', $attempt->order_id);
         }
@@ -50,6 +62,18 @@ class PayTechController extends Controller
 
         if (in_array($attempt->status, ['pending', 'processing'], true)) {
             $attempt->update(['status' => 'cancelled']);
+        }
+
+        if ($request->query('frontend') === '1') {
+            $frontendUrl = rtrim((string) config('cors.allowed_origins.0'), '/');
+
+            return redirect()->away($frontendUrl.'/commande?payment=cancelled');
+        }
+
+        if ($request->query('frontend') === '1') {
+            $frontendUrl = rtrim((string) config('cors.allowed_origins.0'), '/');
+
+            return redirect()->away($frontendUrl.'/commande?payment=cancelled');
         }
 
         return redirect()->route('checkout.index')

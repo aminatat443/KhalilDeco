@@ -128,7 +128,7 @@ class AuthController extends Controller
         // par email, section 37 du cahier des charges). Un envoi impossible (SMTP non
         // configuré, etc.) ne doit jamais empêcher la création du compte.
         try {
-            $user->sendEmailVerificationNotification();
+            $user->sendEmailVerificationNotification($request->is('api/*'));
         } catch (\Throwable $e) {
             report($e);
         }
@@ -147,8 +147,10 @@ class AuthController extends Controller
      * Compte identifié/créé par email ; un mot de passe aléatoire est généré pour les nouveaux
      * comptes puisque le champ est obligatoire en base mais jamais utilisé pour ces connexions.
      */
-    public function redirectToGoogle(): RedirectResponse
+    public function redirectToGoogle(Request $request): RedirectResponse
     {
+        $request->session()->put('google_frontend_auth', $request->boolean('frontend'));
+
         return Socialite::driver('google')->redirect();
     }
 
@@ -156,18 +158,27 @@ class AuthController extends Controller
      * Le bouton "Continuer avec Google" ouvre ce flux dans une fenêtre popup plutôt qu'en
      * pleine page (demande client) — Google refuse d'être affiché en iframe, la popup est
      * l'équivalent le plus proche d'une "modale". Cette vue relaie le résultat à la fenêtre
-     * d'origine via postMessage puis se referme ; si elle a été ouverte sans opener (lien
-     * suivi directement), elle se contente d'une redirection normale.
+     * d'origine via postMessage puis se referme ; pour le frontend React, la destination est
+     * limitée à l'origine autorisée par la configuration CORS.
      */
     public function handleGoogleCallback(Request $request): \Illuminate\Contracts\View\View
     {
+        $frontendAuth = (bool) $request->session()->pull('google_frontend_auth', false);
+        $frontendOrigin = rtrim((string) config('cors.allowed_origins.0'), '/');
+        $targetOrigin = $frontendAuth ? $frontendOrigin : $request->getSchemeAndHttpHost();
+
         try {
             $googleUser = Socialite::driver('google')->user();
         } catch (InvalidStateException|\Throwable $e) {
+            report($e);
+
             return view('auth.google-bridge', [
                 'success' => false,
                 'message' => 'La connexion avec Google a échoué. Réessayez.',
-                'redirect' => route('home'),
+                'redirect' => $frontendAuth ? $frontendOrigin : route('home'),
+                'targetOrigin' => $targetOrigin,
+                'token' => null,
+                'user' => null,
             ]);
         }
 
@@ -178,7 +189,19 @@ class AuthController extends Controller
             $user->password = Hash::make(Str::random(40));
             $user->role = Role::Client;
             $user->email_verified_at = now();
+            $user->is_active = true;
             $user->save();
+        }
+
+        if (! $user->is_active) {
+            return view('auth.google-bridge', [
+                'success' => false,
+                'message' => 'Ce compte a été désactivé. Contactez un administrateur.',
+                'redirect' => $frontendAuth ? $frontendOrigin : route('home'),
+                'targetOrigin' => $targetOrigin,
+                'token' => null,
+                'user' => null,
+            ]);
         }
 
         Auth::login($user, true);
@@ -191,10 +214,33 @@ class AuthController extends Controller
             $redirectTo = route('admin.dashboard');
         }
 
+        $token = null;
+        $userData = null;
+
+        if ($frontendAuth) {
+            $expiresAt = now()->addMinutes((int) config('sanctum.expiration', 1440));
+            $token = $user->createToken('netlify-google-frontend', ['*'], $expiresAt)->plainTextToken;
+            $user->forceFill(['last_login_at' => now()])->save();
+            $userData = [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role?->value,
+                'isStaff' => $user->isStaffMember(),
+            ];
+
+            if (! $user->isStaffMember()) {
+                $redirectTo = $frontendOrigin;
+            }
+        }
+
         return view('auth.google-bridge', [
             'success' => true,
             'message' => null,
             'redirect' => $redirectTo,
+            'targetOrigin' => $targetOrigin,
+            'token' => $token,
+            'user' => $userData,
         ]);
     }
 
@@ -224,10 +270,16 @@ class AuthController extends Controller
             $user->markEmailAsVerified();
         }
 
+        // Les liens envoyés au frontend React reviennent sur son origine pour afficher la
+        // confirmation et demander une connexion bearer distincte de la session Laravel.
+        if ($request->boolean('frontend')) {
+            $frontendOrigin = rtrim((string) config('cors.allowed_origins.0'), '/');
+
+            return redirect()->away($frontendOrigin.'/?email_verified=1');
+        }
+
         Auth::login($user);
 
-        // Moment marquant → une modale centrée plutôt que le bandeau générique
-        // (voir components/email-verified-modal.blade.php).
         return redirect()->route('home')->with('email_verified_message', 'Votre adresse email est vérifiée, bienvenue !');
     }
 
@@ -242,7 +294,7 @@ class AuthController extends Controller
 
         if ($user && ! $user->hasVerifiedEmail()) {
             try {
-                $user->sendEmailVerificationNotification();
+                $user->sendEmailVerificationNotification($request->is('api/*'));
             } catch (\Throwable $e) {
                 report($e);
             }

@@ -8,6 +8,7 @@ use App\Models\ProductReturn;
 use App\Models\User;
 use App\Notifications\NewReturnNotification;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\View\View;
@@ -27,7 +28,7 @@ class ReturnController extends Controller
         return view('account.returns', ['returns' => $returns]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'order_item_id' => ['required', 'integer', 'exists:order_items,id'],
@@ -37,13 +38,17 @@ class ReturnController extends Controller
 
         $orderItem = OrderItem::with('order')->findOrFail($data['order_item_id']);
 
-        abort_unless($orderItem->order->user_id === auth()->id(), 403);
+        abort_unless($orderItem->order->user_id === $request->user()->id, 403);
         abort_if($orderItem->order->status === 'annulee', 422, 'Impossible de demander un retour pour une commande annulée.');
 
         // Fenêtre de 7 jours à partir de la date de la commande.
         abort_if($orderItem->order->created_at->diffInDays(now()) > 7, 422, 'Le délai de retour de 7 jours est dépassé.');
 
         if ($orderItem->returns()->exists()) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Une demande de retour existe déjà pour cet article.'], 409);
+            }
+
             return back()->withErrors(['order_item_id' => 'Une demande de retour existe déjà pour cet article.']);
         }
 
@@ -55,7 +60,11 @@ class ReturnController extends Controller
 
         Notification::send(User::staff()->get(), new NewReturnNotification($return->load('orderItem.order')));
 
-        return back()->with('status', 'Votre demande de retour a bien été enregistrée.');
+        $message = 'Votre demande de retour a bien été enregistrée.';
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message, 'status' => $return->status], 201)
+            : back()->with('status', $message);
     }
 
     /**
@@ -63,9 +72,9 @@ class ReturnController extends Controller
      * commandes (compte client) : crée une demande de retour pour chaque article qui n'en a pas
      * déjà une, avec le même motif — plus simple que de traiter chaque article séparément.
      */
-    public function storeForOrder(Request $request, Order $order): RedirectResponse
+    public function storeForOrder(Request $request, Order $order): RedirectResponse|JsonResponse
     {
-        abort_unless($order->user_id === auth()->id(), 403);
+        abort_unless($order->user_id === $request->user()->id, 403);
         abort_if($order->status === 'annulee', 422, 'Impossible de demander un retour pour une commande annulée.');
         abort_if($order->created_at->diffInDays(now()) > 7, 422, 'Le délai de retour de 7 jours est dépassé.');
 
@@ -77,6 +86,10 @@ class ReturnController extends Controller
         $order->load('items.returns');
 
         if ($order->hasAnyReturn()) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Une demande de retour existe déjà pour cette commande.'], 409);
+            }
+
             return back()->withErrors(['reason' => 'Une demande de retour existe déjà pour cette commande.']);
         }
 
@@ -94,6 +107,10 @@ class ReturnController extends Controller
             Notification::send(User::staff()->get(), new NewReturnNotification($firstReturn->load('orderItem.order')));
         }
 
-        return back()->with('status', 'Votre demande de retour a bien été enregistrée.');
+        $message = 'Votre demande de retour a bien été enregistrée.';
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message], 201)
+            : back()->with('status', $message);
     }
 }

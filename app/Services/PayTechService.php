@@ -33,7 +33,7 @@ class PayTechService
      * ['success' => false, 'message' => ...] pour laisser l'appelant proposer une alternative
      * (ex. le paiement à la livraison).
      */
-    public function createPayment(PaymentAttempt $attempt): array
+    public function createPayment(PaymentAttempt $attempt, bool $frontendReturn = false): array
     {
         $key = config('services.paytech.key');
         $secret = config('services.paytech.secret');
@@ -62,8 +62,8 @@ class PayTechService
                 'currency' => 'XOF',
                 'env' => config('services.paytech.env', 'test'),
                 'ipn_url' => config('services.paytech.ipn_url') ?: route('paytech.ipn'),
-                'success_url' => $this->returnUrl('success_url', 'paytech.success', $attempt),
-                'cancel_url' => $this->returnUrl('cancel_url', 'paytech.cancel', $attempt),
+                'success_url' => $this->returnUrl('success_url', 'paytech.success', $attempt, $frontendReturn),
+                'cancel_url' => $this->returnUrl('cancel_url', 'paytech.cancel', $attempt, $frontendReturn),
                 'target_payment' => self::TARGET_PAYMENT_MAP[$attempt->payment_method] ?? null,
                 'custom_field' => json_encode([
                     'attempt_id' => $attempt->id,
@@ -161,16 +161,21 @@ class PayTechService
      * tentative précise via route(). La tentative est identifiable soit par le paramètre de
      * route ({attempt}), soit, avec une URL fixe, par le paramètre ?ref= ajouté ici.
      */
-    private function returnUrl(string $configKey, string $routeName, PaymentAttempt $attempt): string
+    private function returnUrl(string $configKey, string $routeName, PaymentAttempt $attempt, bool $frontendReturn = false): string
     {
         $configured = config('services.paytech.'.$configKey);
 
         if ($configured) {
             $separator = str_contains($configured, '?') ? '&' : '?';
 
-            return $configured.$separator.'ref='.$attempt->reference;
+            return $configured.$separator.http_build_query([
+                'ref' => $attempt->reference,
+                ...($frontendReturn ? ['frontend' => '1'] : []),
+            ]);
         }
 
-        return route($routeName, $attempt);
+        $url = route($routeName, $attempt);
+
+        return $frontendReturn ? $url.'?frontend=1' : $url;
     }
 }

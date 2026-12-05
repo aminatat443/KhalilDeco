@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Services\OrderService;
 use App\Services\PaymentDispatcher;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -25,8 +26,12 @@ class PaymentController extends Controller
      * il veut essayer Orange Money — ou finalement payer à la livraison) via le champ optionnel
      * `payment_method` du formulaire de la page de confirmation.
      */
-    public function retry(Request $request, Order $order): RedirectResponse
+    public function retry(Request $request, Order $order): RedirectResponse|JsonResponse
     {
+        if ($request->expectsJson()) {
+            abort_unless($order->user_id === $request->user()?->id, 403);
+        }
+
         abort_if($order->payment_method === 'cod', 404);
         abort_if($order->payment_status === 'paid', 404);
         abort_if($order->status === 'annulee', 404);
@@ -35,7 +40,7 @@ class PaymentController extends Controller
 
         if ($newMethod && in_array($newMethod, ['wave', 'orange_money', 'carte', 'djamo', 'free_money', 'cod'], true)) {
             if ($newMethod === 'cod') {
-                return $this->switchToCashOnDelivery($order);
+                return $this->switchToCashOnDelivery($request, $order);
             }
 
             if ($newMethod !== $order->payment_method) {
@@ -45,11 +50,21 @@ class PaymentController extends Controller
             }
         }
 
-        $payment = $this->payments->initiate($order);
+        $payment = $this->payments->initiate($order, $request->expectsJson());
 
         if (! $payment['success']) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Le paiement en ligne est momentanément indisponible. '.($payment['message'] ?? ''),
+                ], 503);
+            }
+
             return redirect()->route('checkout.confirmation', $order)
                 ->withErrors(['payment_method' => 'Le paiement en ligne est momentanément indisponible. '.($payment['message'] ?? '')]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['redirectUrl' => $payment['redirect_url']]);
         }
 
         return redirect()->away($payment['redirect_url']);
@@ -60,7 +75,7 @@ class PaymentController extends Controller
      * passerelle à contacter, la commande devient immédiatement actionnable comme n'importe
      * quelle commande COD créée directement au checkout.
      */
-    private function switchToCashOnDelivery(Order $order): RedirectResponse
+    private function switchToCashOnDelivery(Request $request, Order $order): RedirectResponse|JsonResponse
     {
         $order->payments()->whereIn('status', ['pending', 'processing'])->update(['status' => 'cancelled']);
 
@@ -70,6 +85,14 @@ class PaymentController extends Controller
         ]);
 
         $this->orders->notifyPlaced($order);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Votre commande sera réglée à la livraison.',
+                'status' => $order->status,
+                'paymentMethod' => $order->paymentMethodLabel(),
+            ]);
+        }
 
         return redirect()->route('checkout.confirmation', $order);
     }

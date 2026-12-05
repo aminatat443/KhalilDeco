@@ -40,7 +40,10 @@ class Setting extends Model
      */
     public static function current(): self
     {
-        return static::firstOrCreate(['id' => 1], ['shop_name' => 'Khalil Déco']);
+        return static::firstOrCreate(['id' => 1], [
+            'shop_name' => 'Khalil Déco',
+            'shop_phone' => '76 932 19 02',
+        ]);
     }
 
     /**

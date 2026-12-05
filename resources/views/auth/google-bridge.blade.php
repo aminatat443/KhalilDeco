@@ -12,10 +12,12 @@
                 khalilGoogleAuth: true,
                 success: {{ $success ? 'true' : 'false' }},
                 redirect: {!! json_encode($redirect) !!},
-                message: {!! json_encode($message) !!}
+                message: {!! json_encode($message) !!},
+                token: {!! json_encode($token) !!},
+                user: {!! json_encode($user) !!}
             };
             if (window.opener) {
-                window.opener.postMessage(payload, window.location.origin);
+                window.opener.postMessage(payload, {!! json_encode($targetOrigin) !!});
                 window.close();
             } else {
                 window.location.href = payload.redirect;

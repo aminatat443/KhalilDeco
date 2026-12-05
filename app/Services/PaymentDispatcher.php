@@ -23,10 +23,10 @@ class PaymentDispatcher
     /**
      * @return array{success: bool, redirect_url: ?string, message: ?string, payment: ?\App\Models\Payment}
      */
-    public function initiate(Order $order): array
+    public function initiate(Order $order, bool $frontendReturn = false): array
     {
         $result = match ($order->payment_method) {
-            'djamo', 'free_money' => $this->payDunya->createPayment($order),
+            'djamo', 'free_money' => $this->payDunya->createPayment($order, $frontendReturn),
             default => ['success' => false, 'redirect_url' => null, 'message' => 'Moyen de paiement non pris en charge.', 'payment' => null],
         };
 

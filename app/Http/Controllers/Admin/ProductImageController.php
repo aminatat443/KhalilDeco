@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\Setting;
+use App\Services\PublicContentPublisher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -124,6 +125,8 @@ class ProductImageController extends Controller
         foreach ($ids as $order => $id) {
             ProductImage::where('id', $id)->update(['sort_order' => $order]);
         }
+
+        app(PublicContentPublisher::class)->publish(false);
 
         // La convention "principale = plus petit sort_order" fait déjà de l'image glissée en
         // première position la nouvelle principale côté serveur — renvoyer la grille à jour

@@ -46,6 +46,12 @@ class PayDunyaController extends Controller
             }
         }
 
+        if ($request->query('frontend') === '1' && $order->user_id) {
+            $frontendUrl = rtrim((string) config('cors.allowed_origins.0'), '/');
+
+            return redirect()->away($frontendUrl.'/mon-compte/commandes/'.$order->id);
+        }
+
         return redirect()->route('checkout.confirmation', $order);
     }
 
@@ -67,6 +73,12 @@ class PayDunyaController extends Controller
 
         PaymentEvent::record($order, 'payment_cancelled');
         $this->orders->notifyPaymentCancelled($order);
+
+        if ($request->query('frontend') === '1' && $order->user_id) {
+            $frontendUrl = rtrim((string) config('cors.allowed_origins.0'), '/');
+
+            return redirect()->away($frontendUrl.'/mon-compte/commandes/'.$order->id);
+        }
 
         return redirect()->route('checkout.confirmation', $order)
             ->withErrors(['payment_method' => 'Paiement annulé. Vous pouvez réessayer ci-dessous.']);
