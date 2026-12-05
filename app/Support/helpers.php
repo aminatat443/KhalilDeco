@@ -36,6 +36,29 @@ if (! function_exists('img_url')) {
     }
 }
 
+if (! function_exists('product_image_url')) {
+    function product_image_url(?\App\Models\ProductImage $image, int $width, ?int $height = null, string $crop = 'fill'): ?string
+    {
+        if (! $image) {
+            return null;
+        }
+
+        $source = $image->url;
+        if ($image->public_id) {
+            $source = (string) app(\Cloudinary\Cloudinary::class)
+                ->image($image->public_id)
+                ->toUrl();
+        }
+
+        $source = img_url($source, $width, $height, $crop);
+        if (! $source || preg_match('~^(https?:)?//~i', $source) === 1) {
+            return $source;
+        }
+
+        return url($source);
+    }
+}
+
 if (! function_exists('email_track_pixel')) {
     /**
      * URL du pixel de suivi d'ouverture à intégrer en fin de template email — `null` si l'email

@@ -67,7 +67,7 @@ class StorefrontController extends Controller
             ->take(6)
             ->get()
             ->map(fn (Product $product) => [
-                'image' => $this->imageUrl($product->images->first()?->url, 1200, 700, 'fit'),
+                'image' => product_image_url($product->images->first(), 1200, 700, 'fit'),
                 'name' => $product->name,
                 'price' => $product->price,
                 'slug' => $product->slug,
@@ -103,7 +103,7 @@ class StorefrontController extends Controller
                 'id' => $product->id,
                 'name' => $product->name,
                 'price' => $product->price,
-                'image' => $this->imageUrl($product->images->first()?->url, 240, 240),
+                'image' => product_image_url($product->images->first(), 240, 240),
                 'slug' => $product->slug,
             ]);
 
@@ -271,7 +271,7 @@ class StorefrontController extends Controller
             'slug' => $product->slug,
             'price' => $product->price,
             'oldPrice' => $product->old_price,
-            'image' => $this->imageUrl($product->images->first()?->url, 500, 625),
+            'image' => product_image_url($product->images->first(), 500, 625),
             'rating' => $product->displayRating(
                 $product->reviews_avg_rating !== null ? (float) $product->reviews_avg_rating : null
             ),
@@ -279,14 +279,4 @@ class StorefrontController extends Controller
         ];
     }
 
-    private function imageUrl(?string $image, int $width, ?int $height = null, string $crop = 'fill'): ?string
-    {
-        $image = img_url($image, $width, $height, $crop);
-
-        if (! $image || preg_match('~^(https?:)?//~i', $image) === 1) {
-            return $image;
-        }
-
-        return url($image);
-    }
 }

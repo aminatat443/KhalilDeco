@@ -22,11 +22,11 @@
             // l'ancien mode "pad" complétait l'image avec un fond uni pour ne jamais rogner la
             // photo, mais laissait apparaître ce fond en bandes de part et d'autre dès que le
             // format d'origine ne correspondait pas exactement à 800x560.
-            'main' => img_url($img->url, 800, 560),
-            'thumb' => img_url($img->url, 160, 160),
+            'main' => product_image_url($img, 800, 560),
+            'thumb' => product_image_url($img, 160, 160),
             'alt' => $img->alt ?? $product->name,
         ]);
-        $favoriteImage = img_url($product->images->first()?->url, 500, 625);
+        $favoriteImage = product_image_url($product->images->first(), 500, 625);
     @endphp
 
     <div
@@ -41,8 +41,8 @@
                 // dessus dès que le client sélectionne cette variante, et revient sinon à la
                 // galerie générique du produit.
                 'images' => $v->images->map(fn ($img) => [
-                    'main' => img_url($img->url, 800, 560),
-                    'thumb' => img_url($img->url, 160, 160),
+                    'main' => product_image_url($img, 800, 560),
+                    'thumb' => product_image_url($img, 160, 160),
                     'alt' => $img->alt ?? $product->name,
                 ])->values(),
             ])->toJson() }},

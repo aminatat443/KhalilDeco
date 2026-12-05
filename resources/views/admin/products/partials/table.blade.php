@@ -5,8 +5,8 @@
         <div onclick="window.openAdminModal('{{ route('admin.products.edit', $product) }}')" class="cursor-pointer bg-white p-4 border border-secondary-shade/10 dark:bg-[#16201f] dark:border-white/10">
             <div class="flex items-center gap-3">
                 <div class="h-14 w-12 shrink-0 overflow-hidden bg-grey-tint dark:bg-white/10">
-                    @if($image = $product->images->first()?->url)
-                        <img src="{{ img_url($image, 80, 96) }}" alt="" class="h-full w-full object-cover">
+                    @if($image = product_image_url($product->images->first(), 80, 96))
+                        <img src="{{ $image }}" alt="" class="h-full w-full object-cover">
                     @endif
                 </div>
                 <div class="min-w-0 flex-1">
@@ -71,8 +71,8 @@
                 <tr onclick="window.openAdminModal('{{ route('admin.products.edit', $product) }}')" class="cursor-pointer transition hover:bg-grey-tint/40 dark:hover:bg-white/5">
                     <td class="flex items-center gap-3 px-6 py-4">
                         <div class="h-12 w-10 shrink-0 overflow-hidden bg-grey-tint dark:bg-white/10">
-                            @if($image = $product->images->first()?->url)
-                                <img src="{{ img_url($image, 80, 96) }}" alt="" class="h-full w-full object-cover">
+                            @if($image = product_image_url($product->images->first(), 80, 96))
+                                <img src="{{ $image }}" alt="" class="h-full w-full object-cover">
                             @endif
                         </div>
                         <span class="font-medium text-secondary-shade dark:text-white">{{ $product->name }}</span>

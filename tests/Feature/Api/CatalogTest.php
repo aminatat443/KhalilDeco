@@ -94,6 +94,22 @@ test('public storefront contact API uses the default WhatsApp number when unset'
         ->assertJsonPath('whatsappPhone', '76 932 19 02');
 });
 
+test('product image URLs are built from the Cloudinary public ID stored in the database', function () {
+    app()->instance(
+        \Cloudinary\Cloudinary::class,
+        new \Cloudinary\Cloudinary('cloudinary://key:secret@test-cloud')
+    );
+
+    $image = new ProductImage([
+        'url' => 'http://localhost/storage/products/vase.jpg',
+        'public_id' => 'products/vase',
+    ]);
+
+    expect(product_image_url($image, 500, 625))
+        ->toContain('https://res.cloudinary.com/test-cloud/image/upload/')
+        ->toContain('products/vase');
+});
+
 test('new Laravel settings persist the default WhatsApp number', function () {
     $this->getJson('/api/storefront/contact')
         ->assertOk()

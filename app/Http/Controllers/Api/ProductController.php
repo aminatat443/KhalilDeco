@@ -57,8 +57,8 @@ class ProductController extends Controller
             ->values();
 
         $galleryImages = fn ($images) => $images->map(fn ($image) => [
-            'main' => $this->imageUrl($image->url, 800, 560),
-            'thumb' => $this->imageUrl($image->url, 160, 160),
+            'main' => product_image_url($image, 800, 560),
+            'thumb' => product_image_url($image, 160, 160),
             'alt' => $image->alt ?? $product->name,
         ])->values();
 
@@ -91,7 +91,7 @@ class ProductController extends Controller
                     'slug' => $product->category->slug,
                 ],
                 'images' => $galleryImages($product->images),
-                'favoriteImage' => $this->imageUrl($product->images->first()?->url, 500, 625),
+                'favoriteImage' => product_image_url($product->images->first(), 500, 625),
                 'attributes' => $selectorAttributes,
                 'variants' => $product->variants->map(fn ($variant) => [
                     'id' => $variant->id,
@@ -227,7 +227,7 @@ class ProductController extends Controller
             'slug' => $product->slug,
             'price' => $product->price,
             'oldPrice' => $product->old_price,
-            'image' => $this->imageUrl($product->images->first()?->url, 500, 625),
+            'image' => product_image_url($product->images->first(), 500, 625),
             'rating' => $product->displayRating(
                 $product->reviews_avg_rating !== null ? (float) $product->reviews_avg_rating : null
             ),
@@ -235,14 +235,4 @@ class ProductController extends Controller
         ];
     }
 
-    private function imageUrl(?string $image, int $width, int $height): ?string
-    {
-        $image = img_url($image, $width, $height);
-
-        if (! $image || preg_match('~^(https?:)?//~i', $image) === 1) {
-            return $image;
-        }
-
-        return url($image);
-    }
 }

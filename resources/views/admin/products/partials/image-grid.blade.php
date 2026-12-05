@@ -7,14 +7,15 @@
 @endphp
 
 @foreach($images->sortBy('sort_order') as $image)
+    @php($imageUrl = product_image_url($image, 300, 300))
     <div
         data-image-id="{{ $image->id }}"
         class="relative aspect-square overflow-hidden bg-grey-tint dark:bg-white/10"
     >
         <img
-            src="{{ img_url($image->url, 300, 300) }}"
+            src="{{ $imageUrl }}"
             alt="{{ $image->alt }}"
-            @click="previewUrl = '{{ $image->url }}'"
+            @click="previewUrl = '{{ $imageUrl }}'"
             class="h-full w-full cursor-zoom-in object-cover"
         >
 
