@@ -9,6 +9,8 @@
     x-data="{
         menuOpen: false,
         chatOpen: false,
+        whatsappOpen: false,
+        whatsappMessage: '',
         input: '',
         sending: false,
         keyboardOffset: 0,
@@ -17,7 +19,19 @@
         ],
         toggleMain() {
             if (this.chatOpen) { this.chatOpen = false; return; }
+            if (this.whatsappOpen) { this.whatsappOpen = false; return; }
             this.menuOpen = ! this.menuOpen;
+        },
+        openWhatsapp() {
+            this.whatsappOpen = true;
+            this.menuOpen = false;
+            this.$nextTick(() => this.$refs.whatsappInput?.focus());
+        },
+        sendWhatsapp() {
+            const text = this.whatsappMessage.trim();
+            if (! text) return;
+            window.open(`https://wa.me/{{ $assistantWhatsappDigits }}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+            this.whatsappOpen = false;
         },
         openChat() {
             this.chatOpen = true;
@@ -69,7 +83,7 @@
         },
     }"
     x-init="trackKeyboard()"
-    @click.outside="menuOpen = false"
+    @click.outside="menuOpen = false; whatsappOpen = false"
     class="fixed bottom-6 right-6 z-[80]"
 >
     {{-- Options (WhatsApp + Assistant) --}}
@@ -84,18 +98,12 @@
         x-cloak
         class="absolute bottom-[4.5rem] right-0 flex flex-col items-end gap-3"
     >
-        <a
-            href="https://wa.me/{{ $assistantWhatsappDigits }}"
-            target="_blank"
-            rel="noopener"
-            @click="menuOpen = false"
-            class="group flex items-center gap-3"
-        >
+        <button type="button" @click="openWhatsapp()" class="group flex items-center gap-3">
             <span class="bg-white px-3 py-1.5 text-xs font-medium text-secondary-shade shadow-md">WhatsApp</span>
             <span class="flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366] text-lg text-white shadow-lg transition group-hover:scale-105">
                 <i class="fa-brands fa-whatsapp"></i>
             </span>
-        </a>
+        </button>
 
         <button type="button" @click="openChat()" class="group flex items-center gap-3">
             <span class="bg-white px-3 py-1.5 text-xs font-medium text-secondary-shade shadow-md">Assistant</span>
@@ -114,6 +122,44 @@
     >
         <i class="fa-solid" :class="(menuOpen || chatOpen) ? 'fa-xmark' : 'fa-circle-question'"></i>
     </button>
+
+    <section
+        x-show="whatsappOpen"
+        x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="opacity-0 translate-y-2"
+        x-transition:enter-end="opacity-100 translate-y-0"
+        x-transition:leave="transition ease-in duration-150"
+        x-transition:leave-start="opacity-100"
+        x-transition:leave-end="opacity-0"
+        x-cloak
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="whatsapp-title"
+        class="absolute bottom-[4.5rem] right-0 z-[82] flex w-[min(22rem,calc(100vw-3rem))] flex-col border border-secondary-shade/10 bg-white shadow-2xl"
+    >
+        <div class="flex items-center justify-between bg-[#25D366] px-5 py-4 text-white">
+            <p id="whatsapp-title" class="text-sm font-medium">Écrire sur WhatsApp</p>
+            <button type="button" @click="whatsappOpen = false" aria-label="Fermer" class="text-white/80 transition hover:text-white">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form @submit.prevent="sendWhatsapp()" class="space-y-3 p-4">
+            <textarea
+                x-ref="whatsappInput"
+                x-model="whatsappMessage"
+                placeholder="Votre message…"
+                rows="4"
+                class="w-full resize-none border border-secondary-shade/20 p-3 text-sm text-secondary-shade outline-none placeholder:text-grey/50 focus:border-[#25D366]"
+            ></textarea>
+            <button
+                type="submit"
+                :disabled="! whatsappMessage.trim()"
+                class="flex w-full items-center justify-center gap-2 bg-[#25D366] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#1fb95a] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+                <i class="fa-brands fa-whatsapp"></i> Continuer sur WhatsApp
+            </button>
+        </form>
+    </section>
 
     {{-- Fenêtre de chat --}}
     <div
