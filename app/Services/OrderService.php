@@ -66,7 +66,7 @@ class OrderService
         $discount = $coupon ? $this->promotions->couponDiscount($coupon, $subtotal) : 0;
         $deliveryFee = $deliveryZone->fee;
 
-        return DB::transaction(function () use ($items, $customer, $delivery, $paymentMethod, $deliveryZone, $deliveryFee, $coupon, $subtotal, $discount) {
+        return DB::transaction(function () use ($items, $customer, $delivery, $paymentMethod, $deliveryZone, $deliveryFee, $coupon, $subtotal, $discount, $clearCart) {
             [$nextId, $orderNumber] = $this->reserveOrderNumber();
 
             $order = Order::create([
