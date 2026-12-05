@@ -17,9 +17,7 @@ use Illuminate\Validation\Rule;
 
 class CartController extends Controller
 {
-    public function __construct(private readonly CartService $cart)
-    {
-    }
+    public function __construct(private readonly CartService $cart) {}
 
     public function show(Request $request): JsonResponse
     {
@@ -49,7 +47,16 @@ class CartController extends Controller
 
         $state = $this->state($request);
         $key = $product->id.':'.($variant?->id ?? 0);
-        $state['items'][$key] = ($state['items'][$key] ?? 0) + ($data['quantity'] ?? 1);
+        $quantity = ($state['items'][$key] ?? 0) + ($data['quantity'] ?? 1);
+
+        if ($variant || ! $product->variants()->exists()) {
+            $stockError = $this->stockError($product, $variant, $quantity, $variant?->stock ?? $product->stock);
+            if ($stockError) {
+                return $stockError;
+            }
+        }
+
+        $state['items'][$key] = $quantity;
         $this->persist($state);
 
         return $this->response($state);
@@ -69,6 +76,18 @@ class CartController extends Controller
         if ($data['quantity'] === 0) {
             unset($state['items'][$key]);
         } else {
+            $product = Product::query()->where('is_active', true)->findOrFail($data['product_id']);
+            $variant = isset($data['variant_id'])
+                ? ProductVariant::query()->where('product_id', $product->id)->findOrFail($data['variant_id'])
+                : null;
+
+            if ($variant || ! $product->variants()->exists()) {
+                $stockError = $this->stockError($product, $variant, $data['quantity'], $variant?->stock ?? $product->stock);
+                if ($stockError) {
+                    return $stockError;
+                }
+            }
+
             $state['items'][$key] = $data['quantity'];
         }
 
@@ -103,12 +122,21 @@ class CartController extends Controller
             ],
         ]);
 
+        $product = Product::query()->where('is_active', true)->findOrFail($data['product_id']);
+        $variant = ProductVariant::query()->where('product_id', $product->id)->findOrFail($data['variant_id']);
         $state = $this->state($request);
         $oldKey = $data['product_id'].':0';
         $newKey = $data['product_id'].':'.$data['variant_id'];
         $quantity = $state['items'][$oldKey] ?? 1;
+        $quantity += $state['items'][$newKey] ?? 0;
+
+        $stockError = $this->stockError($product, $variant, $quantity, $variant->stock);
+        if ($stockError) {
+            return $stockError;
+        }
+
         unset($state['items'][$oldKey]);
-        $state['items'][$newKey] = ($state['items'][$newKey] ?? 0) + $quantity;
+        $state['items'][$newKey] = $quantity;
         $this->persist($state);
 
         return $this->response($state);
@@ -255,6 +283,24 @@ class CartController extends Controller
         }
 
         return response()->json($summary);
+    }
+
+    private function stockError(Product $product, ?ProductVariant $variant, int $quantity, int $available): ?JsonResponse
+    {
+        if ($quantity <= $available) {
+            return null;
+        }
+
+        $variantLabel = $variant?->labelOrNull();
+        $productLabel = $variantLabel ? "{$product->name} ({$variantLabel})" : $product->name;
+        $message = $available > 0
+            ? "Stock insuffisant pour {$productLabel} : il reste {$available} article(s)."
+            : "Le stock de {$productLabel} est épuisé.";
+
+        return response()->json([
+            'message' => $message,
+            'stock_unavailable' => true,
+        ], 422);
     }
 
     private function rawItems(array $items): array

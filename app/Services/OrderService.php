@@ -367,7 +367,7 @@ class OrderService
      * paiement à la livraison (§2.4). Si une rupture de stock est détectée à cet instant précis (cas
      * de concurrence rare), la commande est annulée et rien n'est décrémenté.
      */
-    public function confirm(Order $order): bool
+    public function confirm(Order $order, bool $cancelOnInsufficientStock = true): bool
     {
         try {
             DB::transaction(function () use ($order) {
@@ -392,10 +392,12 @@ class OrderService
 
             return true;
         } catch (RuntimeException $e) {
-            $order->update([
-                'status' => 'annulee',
-                'admin_notes' => 'Rupture de stock détectée à la confirmation : '.$e->getMessage(),
-            ]);
+            if ($cancelOnInsufficientStock) {
+                $order->update([
+                    'status' => 'annulee',
+                    'admin_notes' => 'Rupture de stock détectée à la confirmation : '.$e->getMessage(),
+                ]);
+            }
 
             return false;
         }

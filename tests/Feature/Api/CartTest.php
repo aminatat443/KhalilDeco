@@ -26,6 +26,7 @@ beforeEach(function () {
         $table->string('slug')->unique();
         $table->decimal('price', 12, 2);
         $table->decimal('old_price', 12, 2)->nullable();
+        $table->unsignedInteger('stock')->default(0);
         $table->boolean('is_active')->default(true);
         $table->timestamps();
     });
@@ -96,6 +97,7 @@ test('guest cart uses an opaque token and server-calculated prices', function ()
         'name' => 'Vase',
         'slug' => 'vase',
         'price' => 12000,
+        'stock' => 10,
         'is_active' => true,
     ]);
 
@@ -142,4 +144,24 @@ test('guest cart uses an opaque token and server-calculated prices', function ()
     $this->get('/panier/transfert/'.$cartMatches[1])
         ->assertRedirect(route('cart.index'))
         ->assertSessionHas('cart', [$product->id.':0' => 2]);
+});
+
+test('guest cart rejects products with no available stock', function () {
+    $category = Category::create(['name' => 'Décoration', 'slug' => 'decoration']);
+    $product = Product::create([
+        'category_id' => $category->id,
+        'name' => 'Vase',
+        'slug' => 'vase',
+        'price' => 12000,
+        'stock' => 0,
+        'is_active' => true,
+    ]);
+
+    $token = $this->getJson('/api/cart')->json('guest_cart_token');
+
+    $this->withHeader('X-Guest-Cart', $token)
+        ->postJson('/api/cart/items', ['product_id' => $product->id])
+        ->assertUnprocessable()
+        ->assertJsonPath('stock_unavailable', true)
+        ->assertJsonPath('message', 'Le stock de Vase est épuisé.');
 });

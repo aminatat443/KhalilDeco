@@ -6,10 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Cart;
 use App\Models\Coupon;
 use App\Models\Delivery;
-use App\Models\GuestCart;
 use App\Models\Order;
 use App\Models\PaymentAttempt;
-use App\Models\User;
 use App\Services\CartService;
 use App\Services\OrderService;
 use App\Services\PayTechService;
@@ -29,8 +27,7 @@ class CheckoutController extends Controller
         private readonly OrderService $orders,
         private readonly PayTechService $payTech,
         private readonly PromotionService $promotions,
-    ) {
-    }
+    ) {}
 
     public function show(Request $request): JsonResponse
     {
@@ -140,6 +137,25 @@ class CheckoutController extends Controller
             ], 422);
         }
 
+        $items = $this->cart->itemsFor($state['items']);
+        foreach ($items as $item) {
+            $available = $item['variant']?->stock ?? $item['product']->stock;
+            if ($item['quantity'] > $available) {
+                $variantLabel = $item['variant']?->labelOrNull();
+                $productLabel = $variantLabel
+                    ? "{$item['product']->name} ({$variantLabel})"
+                    : $item['product']->name;
+                $message = $available > 0
+                    ? "Stock insuffisant pour {$productLabel} : il reste {$available} article(s)."
+                    : "Le stock de {$productLabel} est épuisé.";
+
+                return $this->withCartMeta(response()->json([
+                    'message' => $message,
+                    'stock_unavailable' => true,
+                ], 422), $state);
+            }
+        }
+
         if ($data['payment_method'] !== 'cod'
             && (! config('services.paytech.key') || ! config('services.paytech.secret'))) {
             return response()->json([
@@ -175,8 +191,6 @@ class CheckoutController extends Controller
             'address' => $data['delivery_address'] ?? '',
             'instructions' => $data['delivery_instructions'] ?? null,
         ];
-        $items = $this->cart->itemsFor($state['items']);
-
         if ($data['payment_method'] !== 'cod') {
             try {
                 $attempt = $this->orders->createAttempt(

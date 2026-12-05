@@ -243,13 +243,15 @@ class OrderController extends Controller
             return back()->withErrors(['status' => $message]);
         }
 
-        $success = $this->orders->confirm($order);
+        $success = $this->orders->confirm($order, cancelOnInsufficientStock: false);
 
-        $this->notifyStatus($order);
+        if ($success) {
+            $this->notifyStatus($order);
+        }
 
         $message = $success
             ? 'Commande confirmée, stock mis à jour.'
-            : 'Rupture de stock détectée — la commande a été annulée automatiquement.';
+            : 'Stock insuffisant pour confirmer cette commande. Elle reste reçue : vérifiez le stock du produit ou de sa variante, puis réessayez.';
 
         return $this->statusResponse($request, $order, $message);
     }

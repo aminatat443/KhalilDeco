@@ -38,6 +38,7 @@ beforeEach(function () {
         $table->string('slug')->unique();
         $table->decimal('price', 12, 2);
         $table->decimal('old_price', 12, 2)->nullable();
+        $table->unsignedInteger('stock')->default(0);
         $table->boolean('is_active')->default(true);
         $table->timestamps();
     });
@@ -195,6 +196,7 @@ function addCheckoutCartItem(): array
         'name' => 'Vase',
         'slug' => 'vase',
         'price' => 12000,
+        'stock' => 10,
         'is_active' => true,
     ]);
     $delivery = Delivery::create([
@@ -254,6 +256,26 @@ test('checkout coupon endpoint validates coupon and calculates the server-side d
         ->assertJsonPath('errors.coupon_code.0', 'Ce code promo est introuvable.');
 });
 
+test('checkout rejects an item that ran out of stock after it was added to the cart', function () {
+    [$token, $delivery] = addCheckoutCartItem();
+    Product::query()->update(['stock' => 0]);
+
+    $this->withHeader('X-Guest-Cart', $token)
+        ->postJson('/api/checkout', [
+            'customer_name' => 'Client',
+            'customer_phone' => '770000000',
+            'customer_email' => 'client@example.com',
+            'delivery_region' => 'Dakar',
+            'delivery_city' => 'Dakar',
+            'delivery_address' => 'Rue 1',
+            'delivery_id' => $delivery->id,
+            'payment_method' => 'cod',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('stock_unavailable', true)
+        ->assertJsonPath('message', 'Le stock de Vase est épuisé.');
+});
+
 test('checkout API places a guest cash-on-delivery order and clears its server cart', function () {
     [$token, $delivery] = addCheckoutCartItem();
     $order = Order::create([
@@ -300,6 +322,44 @@ test('checkout API places a guest cash-on-delivery order and clears its server c
         ->assertJsonPath('clear_guest_cart_token', true);
 
     $this->assertDatabaseMissing('guest_carts', ['token_hash' => hash('sha256', $token)]);
+});
+
+test('manual confirmation keeps the order received when stock is insufficient', function () {
+    $category = Category::withoutEvents(fn () => Category::create(['name' => 'Décoration', 'slug' => 'decoration']));
+    $product = Product::withoutEvents(fn () => Product::create([
+        'category_id' => $category->id,
+        'name' => 'Vase',
+        'slug' => 'vase',
+        'price' => 12000,
+        'stock' => 0,
+        'is_active' => true,
+    ]));
+    $order = Order::create([
+        'order_number' => 'KH-000001',
+        'customer_name' => 'Client',
+        'customer_phone' => '770000000',
+        'customer_email' => 'client@example.com',
+        'delivery_region' => 'Dakar',
+        'delivery_city' => 'Dakar',
+        'delivery_address' => 'Rue 1',
+        'subtotal' => 12000,
+        'total' => 12000,
+        'payment_method' => 'cod',
+        'payment_status' => 'pending',
+        'status' => 'recue',
+    ]);
+    OrderItem::create([
+        'order_id' => $order->id,
+        'product_id' => $product->id,
+        'product_name' => $product->name,
+        'unit_price' => 12000,
+        'quantity' => 1,
+        'subtotal' => 12000,
+    ]);
+
+    expect(app(OrderService::class)->confirm($order, cancelOnInsufficientStock: false))->toBeFalse()
+        ->and($order->fresh()->status)->toBe('recue')
+        ->and($product->fresh()->stock)->toBe(0);
 });
 
 test('PayTech return URLs route the independent frontend back to payment verification', function () {
