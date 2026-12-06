@@ -57,8 +57,8 @@ class ProductController extends Controller
             ->values();
 
         $galleryImages = fn ($images) => $images->map(fn ($image) => [
-            'main' => product_image_url($image, 800, 560),
-            'thumb' => product_image_url($image, 160, 160),
+            'main' => product_image_url($image, 800, 560, 'fit'),
+            'thumb' => product_image_url($image, 160, 160, 'fit'),
             'alt' => $image->alt ?? $product->name,
         ])->values();
 
@@ -91,7 +91,7 @@ class ProductController extends Controller
                     'slug' => $product->category->slug,
                 ],
                 'images' => $galleryImages($product->images),
-                'favoriteImage' => product_image_url($product->images->first(), 500, 625),
+                'favoriteImage' => product_image_url($product->images->first(), 500, 625, 'fit'),
                 'attributes' => $selectorAttributes,
                 'variants' => $product->variants->map(fn ($variant) => [
                     'id' => $variant->id,
@@ -227,7 +227,7 @@ class ProductController extends Controller
             'slug' => $product->slug,
             'price' => $product->price,
             'oldPrice' => $product->old_price,
-            'image' => product_image_url($product->images->first(), 500, 625),
+            'image' => product_image_url($product->images->first(), 500, 625, 'fit'),
             'rating' => $product->displayRating(
                 $product->reviews_avg_rating !== null ? (float) $product->reviews_avg_rating : null
             ),
