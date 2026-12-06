@@ -8,7 +8,7 @@ use RuntimeException;
 
 class PublishPublicContent extends Command
 {
-    protected $signature = 'public-content:publish';
+    protected $signature = 'public-content:publish {--overwrite : Re-transfère les médias déjà présents dans R2}';
 
     protected $description = 'Transfère les images des produits actifs et publie le snapshot public dans R2';
 
@@ -21,7 +21,7 @@ class PublishPublicContent extends Command
         }
 
         try {
-            $publisher->publish();
+            $publisher->publish(overwriteMedia: (bool) $this->option('overwrite'));
         } catch (RuntimeException $exception) {
             $this->error($exception->getMessage());
 

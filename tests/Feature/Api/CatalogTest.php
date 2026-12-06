@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\Setting;
 use App\Services\PublicContentPublisher;
+use Cloudinary\Cloudinary;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -96,8 +97,8 @@ test('public storefront contact API uses the default WhatsApp number when unset'
 
 test('product image URLs are built from the Cloudinary public ID stored in the database', function () {
     app()->instance(
-        \Cloudinary\Cloudinary::class,
-        new \Cloudinary\Cloudinary('cloudinary://key:secret@test-cloud')
+        Cloudinary::class,
+        new Cloudinary('cloudinary://key:secret@test-cloud')
     );
 
     $image = new ProductImage([
@@ -226,14 +227,17 @@ test('public content publisher copies product images to R2 and publishes a front
         'filesystems.disks.r2.secret' => 'test-secret',
     ]);
     Storage::fake('r2');
+    $imageKey = "media/products/{$product->id}/{$image->id}.jpg";
+    Storage::disk('r2')->put($imageKey, 'stale image content');
 
-    expect(app(PublicContentPublisher::class)->publish())->toBeTrue();
-    Storage::disk('r2')->assertExists("media/products/{$product->id}/{$image->id}.jpg");
+    expect(app(PublicContentPublisher::class)->publish(overwriteMedia: true))->toBeTrue();
+    Storage::disk('r2')->assertExists($imageKey);
+    expect(Storage::disk('r2')->get($imageKey))->toBe('image content');
 
     $content = json_decode(Storage::disk('r2')->get('public-content.json'), true);
 
     expect($content['products']['vase']['product']['images'][0]['main'])
-        ->toContain("media/products/{$product->id}/{$image->id}.jpg")
+        ->toContain($imageKey)
         ->and($content['home']['heroSlides'][0]['image'])
-        ->toContain("media/products/{$product->id}/{$image->id}.jpg");
+        ->toContain($imageKey);
 });

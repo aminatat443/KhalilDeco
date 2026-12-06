@@ -24,7 +24,7 @@ class PublicContentPublisher
             && filled($disk['secret'] ?? null);
     }
 
-    public function publish(bool $uploadMedia = true): bool
+    public function publish(bool $uploadMedia = true, bool $overwriteMedia = false): bool
     {
         if (! $this->isConfigured()) {
             return false;
@@ -38,7 +38,7 @@ class PublicContentPublisher
         foreach ($images as $image) {
             $key = $this->imageKey($image);
 
-            if ($uploadMedia && ! Storage::disk('r2')->exists($key)) {
+            if ($uploadMedia && ($overwriteMedia || ! Storage::disk('r2')->exists($key))) {
                 $this->uploadImage($image, $key);
             }
 
