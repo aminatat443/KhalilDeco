@@ -4,7 +4,7 @@
 
 @section('content')
 <div
-    class="mx-auto max-w-2xl px-6 py-16 sm:px-10"
+    class="reduced-zoom-main mx-auto max-w-2xl px-6 py-16 sm:px-10"
     x-data="{
         step: {{ $errors->has('payment_method') || $errors->has('coupon_code') ? 3 : (auth()->check() && $defaultAddress && $matchedDelivery ? 3 : (auth()->check() && $defaultAddress ? 2 : 1)) }},
         deliveryId: {{ old('delivery_id', $matchedDelivery->id ?? 'null') }},
@@ -14,8 +14,17 @@
         locating: false,
         locationError: null,
         addressError: null,
-        next() { if (this.step < 4) this.step++; window.scrollTo({ top: 0, behavior: 'smooth' }); },
-        prev() { if (this.step > 1) this.step--; window.scrollTo({ top: 0, behavior: 'smooth' }); },
+        focusAction() {
+            const step = this.step;
+            window.requestAnimationFrame(() => {
+                document.querySelector(`[data-checkout-step="${step}"] [data-checkout-action]`)?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center',
+                });
+            });
+        },
+        next() { if (this.step < 4) this.step++; this.focusAction(); },
+        prev() { if (this.step > 1) this.step--; this.focusAction(); },
         matchZone(city, region) {
             const haystack = (city + ' ' + region).toLowerCase();
             return this.zones.find((z) => z.zone !== 'Dakar' && haystack.includes(z.zone.toLowerCase()))
@@ -72,6 +81,7 @@
             );
         },
     }"
+    x-init="$nextTick(() => focusAction())"
 >
     <h1 class="font-display text-3xl font-normal italic text-secondary-shade sm:text-4xl">Finaliser ma commande</h1>
 
@@ -106,7 +116,7 @@
         @csrf
 
         {{-- Étape 1 — Informations personnelles (nom/email déjà connus si connecté, section 34) --}}
-        <div x-show="step === 1">
+        <div x-show="step === 1" data-checkout-step="1">
             <h2 class="text-xs font-semibold uppercase tracking-[0.2em] text-grey">Étape 1 — {{ auth()->check() ? 'Coordonnées' : 'Informations personnelles' }}</h2>
 
             <div class="mt-6 space-y-6">
@@ -134,13 +144,13 @@
                 @endauth
             </div>
 
-            <button type="button" @click="next()" class="mt-10 bg-secondary-shade px-8 py-4 text-xs font-semibold uppercase tracking-[0.15em] text-white transition hover:bg-primary">
+            <button type="button" data-checkout-action @click="next()" class="mt-10 bg-secondary-shade px-8 py-4 text-xs font-semibold uppercase tracking-[0.15em] text-white transition hover:bg-primary">
                 Continuer
             </button>
         </div>
 
         {{-- Étape 2 — Adresse et livraison (combinées) --}}
-        <div x-show="step === 2" x-cloak>
+        <div x-show="step === 2" data-checkout-step="2" x-cloak>
             <h2 class="text-xs font-semibold uppercase tracking-[0.2em] text-grey">Étape 2 — Adresse et livraison</h2>
 
             <button
@@ -241,12 +251,13 @@
                         }
                     "
                     class="bg-secondary-shade px-8 py-4 text-xs font-semibold uppercase tracking-[0.15em] text-white transition hover:bg-primary"
+                    data-checkout-action
                 >Continuer</button>
             </div>
         </div>
 
         {{-- Étape 3 — Paiement --}}
-        <div x-show="step === 3" x-cloak>
+        <div x-show="step === 3" data-checkout-step="3" x-cloak>
             <p class="text-xs font-semibold uppercase tracking-[0.2em] text-grey">Étape 3</p>
             <h2 class="mt-1 font-display text-2xl font-normal italic text-secondary sm:text-3xl">Paiement</h2>
 
@@ -300,7 +311,7 @@
 
             <div class="mt-10 flex gap-4">
                 <button type="button" @click="prev()" class="px-6 py-4 text-xs font-semibold uppercase tracking-[0.15em] text-grey transition hover:text-secondary">Retour</button>
-                <button type="button" @click="next()" class="flex flex-1 items-center justify-center gap-2 bg-primary px-8 py-4 text-xs font-semibold uppercase tracking-[0.15em] text-white transition hover:bg-primary-shade sm:flex-none">
+                <button type="button" data-checkout-action @click="next()" class="flex flex-1 items-center justify-center gap-2 bg-primary px-8 py-4 text-xs font-semibold uppercase tracking-[0.15em] text-white transition hover:bg-primary-shade sm:flex-none">
                     Continuer
                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
                 </button>
@@ -308,20 +319,25 @@
         </div>
 
         {{-- Étape 4 — Confirmation --}}
-        <div x-show="step === 4" x-cloak>
+        <div x-show="step === 4" data-checkout-step="4" x-cloak>
             <h2 class="text-xs font-semibold uppercase tracking-[0.2em] text-grey">Étape 4 — Récapitulatif</h2>
 
             <div class="mt-6 divide-y divide-secondary-shade/10 border-y border-secondary-shade/10">
                 <template x-for="item in $store.cart.items" :key="item.product_id + ':' + item.variant_id">
-                    <div class="flex items-center justify-between py-4">
-                        <div>
-                            <p class="text-sm font-medium text-secondary-shade" x-text="item.name"></p>
-                            <template x-if="item.variant_label">
-                                <p class="text-xs text-grey" x-text="item.variant_label"></p>
+                    <div class="flex items-center justify-between gap-4 py-4">
+                        <div class="flex min-w-0 items-center gap-4">
+                            <template x-if="item.image">
+                                <img :src="item.image" alt="" class="h-14 w-12 shrink-0 object-cover">
                             </template>
-                            <p class="text-xs text-grey" x-text="'Qté : ' + item.quantity"></p>
+                            <div class="min-w-0">
+                                <p class="text-sm font-medium text-secondary-shade" x-text="item.name"></p>
+                                <template x-if="item.variant_label">
+                                    <p class="text-xs text-grey" x-text="item.variant_label"></p>
+                                </template>
+                                <p class="text-xs text-grey" x-text="'Qté : ' + item.quantity"></p>
+                            </div>
                         </div>
-                        <p class="text-sm font-medium text-secondary-shade" x-text="new Intl.NumberFormat('fr-FR').format(item.subtotal) + ' FCFA'"></p>
+                        <p class="shrink-0 text-sm font-medium text-secondary-shade" x-text="new Intl.NumberFormat('fr-FR').format(item.subtotal) + ' FCFA'"></p>
                     </div>
                 </template>
             </div>
@@ -358,6 +374,7 @@
                 <button type="button" @click="prev()" class="px-8 py-4 text-xs font-semibold uppercase tracking-[0.15em] text-secondary-shade transition hover:text-primary">Retour</button>
                 <button
                     type="submit"
+                    data-checkout-action
                     class="bg-primary px-8 py-4 text-xs font-semibold uppercase tracking-[0.15em] text-white transition hover:bg-primary-shade"
                     x-text="paymentMethod === 'cod' ? 'Confirmer la commande' : ('Payer ' + new Intl.NumberFormat('fr-FR').format($store.cart.subtotal + deliveryFee) + ' FCFA')"
                 ></button>

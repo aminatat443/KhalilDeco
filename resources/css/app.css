@@ -89,6 +89,12 @@
         font-optical-sizing: auto;
     }
 
+    @media (min-width: 768px) {
+        .reduced-zoom-main {
+            zoom: 0.9;
+        }
+    }
+
     /* Léger grain de texture pour un rendu papier/premium sur les grands aplats */
     .grain::before {
         content: '';

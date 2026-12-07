@@ -207,7 +207,7 @@ class CartService
                     'variant_options' => $needsVariant ? $this->variantOptions($item['product']) : null,
                     'name' => $item['product']->name,
                     'slug' => $item['product']->slug,
-                    'image' => $item['product']->images->first()?->url,
+                    'image' => product_image_url($item['product']->images->first(), 160, 160, 'fit'),
                     'variant_label' => $item['variant']?->labelOrNull(),
                     'quantity' => $item['quantity'],
                     'unit_price' => $item['unit_price'],

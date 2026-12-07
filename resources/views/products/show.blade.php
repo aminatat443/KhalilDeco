@@ -18,12 +18,8 @@
 
     @php
         $galleryImages = $product->images->map(fn ($img) => [
-            // Recadrage plein cadre (comme les cartes produits/favoris ailleurs sur le site) —
-            // l'ancien mode "pad" complétait l'image avec un fond uni pour ne jamais rogner la
-            // photo, mais laissait apparaître ce fond en bandes de part et d'autre dès que le
-            // format d'origine ne correspondait pas exactement à 800x560.
-            'main' => product_image_url($img, 800, 560),
-            'thumb' => product_image_url($img, 160, 160),
+            'main' => product_image_url($img, 1200, 1200, 'fit'),
+            'thumb' => product_image_url($img, 240, 240, 'fit'),
             'alt' => $img->alt ?? $product->name,
         ]);
         $favoriteImage = product_image_url($product->images->first(), 500, 625);
@@ -41,13 +37,14 @@
                 // dessus dès que le client sélectionne cette variante, et revient sinon à la
                 // galerie générique du produit.
                 'images' => $v->images->map(fn ($img) => [
-                    'main' => product_image_url($img, 800, 560),
-                    'thumb' => product_image_url($img, 160, 160),
+                    'main' => product_image_url($img, 1200, 1200, 'fit'),
+                    'thumb' => product_image_url($img, 240, 240, 'fit'),
                     'alt' => $img->alt ?? $product->name,
                 ])->values(),
             ])->toJson() }},
             productStock: {{ $product->stock }},
             selected: {},
+            stockUnavailable: false,
             get hasStock() {
                 if (this.variants.length === 0) return this.productStock > 0;
                 if (this.selectedVariant) return this.selectedVariant.stock > 0;
@@ -62,6 +59,7 @@
                 return null;
             },
             toggleValue(attributeId, valueId) {
+                this.stockUnavailable = false;
                 this.selected[attributeId] = this.selected[attributeId] === valueId ? null : valueId;
             },
             get selectedValueIds() {
@@ -100,18 +98,19 @@
             prev() { this.active = (this.active - 1 + this.activeImages.length) % this.activeImages.length },
         }"
         x-init="$watch('selectedValueIds', () => active = 0)"
-        class="grid gap-20 md:grid-cols-2"
+        class="grid gap-10 lg:grid-cols-2 lg:gap-20"
     >
         {{-- Galerie (sections 25-26) --}}
         <div class="space-y-3">
-            <div class="group relative aspect-[10/7] overflow-hidden bg-grey-tint">
+            <div class="group relative overflow-hidden bg-grey-tint">
+                <div x-show="activeImages.length === 0" class="aspect-[10/7]"></div>
                 <template x-for="(img, i) in activeImages" :key="i">
                     <img
                         x-show="active === i"
                         :src="img.main"
                         :alt="img.alt"
                         @click="lightbox = true"
-                        class="h-full w-full cursor-zoom-in object-cover transition duration-500 ease-out group-hover:scale-110"
+                        class="block h-auto w-full cursor-zoom-in"
                     >
                 </template>
 
@@ -183,7 +182,7 @@
         </div>
 
         {{-- Infos produit --}}
-        <div class="md:pt-4">
+        <div class="lg:pt-4">
             @if($product->is_new || $product->is_promo)
                 <p class="mb-4 text-xs font-semibold uppercase tracking-[0.2em] {{ $product->is_promo ? 'text-primary' : 'text-secondary-shade' }}">
                     {{ $product->is_promo ? 'Promo' : 'Nouveau' }}
@@ -242,7 +241,7 @@
             @php
                 $isStaffBrowsing = auth()->check() && auth()->user()->isStaffMember();
             @endphp
-            <form action="{{ route('cart.add') }}" method="POST" @submit.prevent="{{ $isStaffBrowsing ? '' : '$store.cart.add($el)' }}" class="mt-10 space-y-8">
+            <form action="{{ route('cart.add') }}" method="POST" @submit.prevent="{{ $isStaffBrowsing ? '' : '$store.cart.add($el, () => stockUnavailable = true)' }}" class="mt-10 space-y-8">
                 @csrf
                 <input type="hidden" name="product_id" value="{{ $product->id }}">
 
@@ -282,7 +281,7 @@
 
                 <input type="hidden" name="variant_id" :value="selectedVariant ? selectedVariant.id : ''">
 
-                <template x-if="selectedVariant && selectedVariant.stock <= 0">
+                <template x-if="(selectedVariant && selectedVariant.stock <= 0) || stockUnavailable">
                     <p class="text-sm font-medium text-primary-shade">Rupture de stock pour cette variante.</p>
                 </template>
 

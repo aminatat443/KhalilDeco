@@ -67,7 +67,7 @@ document.addEventListener('alpine:init', () => {
             this.subtotal = data.subtotal ?? 0;
         },
 
-        async add(form) {
+        async add(form, onStockUnavailable = null) {
             const response = await fetch(form.action, {
                 method: 'POST',
                 headers: { Accept: 'application/json' },
@@ -75,6 +75,10 @@ document.addEventListener('alpine:init', () => {
             });
 
             if (!response.ok) {
+                if (onStockUnavailable && response.headers.get('content-type')?.includes('application/json')) {
+                    const data = await response.json();
+                    if (data.stock_unavailable) onStockUnavailable(data);
+                }
                 return false;
             }
 
