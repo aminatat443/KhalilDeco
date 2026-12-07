@@ -57,8 +57,8 @@ class ProductController extends Controller
             ->values();
 
         $galleryImages = fn ($images) => $images->map(fn ($image) => [
-            'main' => product_image_url($image, 800, 560),
-            'thumb' => product_image_url($image, 160, 160),
+            'main' => product_image_url($image, 1200, 1200, 'fit'),
+            'thumb' => product_image_url($image, 240, 240, 'fit'),
             'alt' => $image->alt ?? $product->name,
         ])->values();
 
