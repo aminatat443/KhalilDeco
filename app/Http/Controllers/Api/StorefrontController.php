@@ -103,7 +103,7 @@ class StorefrontController extends Controller
                 'id' => $product->id,
                 'name' => $product->name,
                 'price' => $product->price,
-                'image' => product_image_url($product->images->first(), 240, 240, 'fit'),
+                'image' => product_image_url($product->images->first(), 240, 240),
                 'slug' => $product->slug,
             ]);
 
@@ -271,7 +271,7 @@ class StorefrontController extends Controller
             'slug' => $product->slug,
             'price' => $product->price,
             'oldPrice' => $product->old_price,
-            'image' => product_image_url($product->images->first(), 500, 625, 'fit'),
+            'image' => product_image_url($product->images->first(), 500, 625),
             'rating' => $product->displayRating(
                 $product->reviews_avg_rating !== null ? (float) $product->reviews_avg_rating : null
             ),
