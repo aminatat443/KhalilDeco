@@ -23,6 +23,7 @@ class CatalogController extends Controller
             ->whereIn('category_id', $categoryIds)
             ->with(['images' => fn ($q) => $q->orderBy('sort_order')])
             ->withCount('variants')
+            ->withSum('variants as variants_stock', 'stock')
             ->withRatings();
 
         // Filtre "Catégorie" — n'a de sens que sur une page univers (qui a des sous-catégories) ;

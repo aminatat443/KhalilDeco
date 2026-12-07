@@ -49,6 +49,7 @@ class PublicContentPublisher
             ->where('is_active', true)
             ->with(['category', 'images' => fn ($query) => $query->orderBy('sort_order')])
             ->withCount('variants')
+            ->withSum('variants as variants_stock', 'stock')
             ->withRatings()
             ->latest()
             ->get();
@@ -87,7 +88,7 @@ class PublicContentPublisher
                     'attributes' => [],
                     'variants' => [],
                     'hasVariantImages' => false,
-                    'inStock' => false,
+                    'inStock' => (int) ($product->variants_count > 0 ? $product->variants_stock : $product->stock) > 0,
                 ],
                 'reviews' => [],
                 'rating' => $product->displayRating(
@@ -113,6 +114,7 @@ class PublicContentPublisher
                 'price' => $product->price,
                 'oldPrice' => $product->old_price,
                 'image' => $image ? ($imageUrls[$image->id] ?? null) : null,
+                'inStock' => (int) ($product->variants_count > 0 ? $product->variants_stock : $product->stock) > 0,
                 'rating' => $product->displayRating(
                     $product->reviews_avg_rating !== null ? (float) $product->reviews_avg_rating : null
                 ),

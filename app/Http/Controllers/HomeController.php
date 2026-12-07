@@ -82,6 +82,7 @@ class HomeController extends Controller
         return Product::where('is_active', true)
             ->with(['images' => fn ($q) => $q->orderBy('sort_order')])
             ->withCount('variants')
+            ->withSum('variants as variants_stock', 'stock')
             ->withRatings();
     }
 }

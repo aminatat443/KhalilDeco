@@ -5,6 +5,7 @@
     $oldPrice = $product->old_price ? number_format($product->old_price, 0, ',', ' ') : null;
     $discount = $product->old_price ? (int) round((1 - $product->price / $product->old_price) * 100) : null;
     $image = product_image_url($product->images->first(), 500, 625);
+    $inStock = (int) ($product->variants_count > 0 ? $product->variants_stock : $product->stock) > 0;
 
     $displayRating = $product->displayRating($product->reviews_avg_rating ?? null);
     $displayCount = $product->displayReviewsCount($product->reviews_count ?? 0);
@@ -83,6 +84,10 @@
                 <span class="whitespace-nowrap text-xs text-grey/50 line-through">{{ $oldPrice }} FCFA</span>
             @endif
         </div>
+        <p class="mt-2 text-[10px] font-semibold uppercase tracking-[0.08em] {{ $inStock ? 'text-green-600' : 'text-red-600' }}">
+            <i class="fa-solid {{ $inStock ? 'fa-circle-check' : 'fa-circle-xmark' }} mr-1"></i>
+            {{ $inStock ? 'En stock' : 'Rupture de stock' }}
+        </p>
     </a>
 
 </div>

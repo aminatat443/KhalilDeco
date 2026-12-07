@@ -116,6 +116,7 @@ class StorefrontController extends Controller
             ->where('is_active', true)
             ->with(['images' => fn ($builder) => $builder->orderBy('sort_order')])
             ->withCount('variants')
+            ->withSum('variants as variants_stock', 'stock')
             ->withRatings();
 
         if ($request->filled('q')) {
@@ -244,6 +245,7 @@ class StorefrontController extends Controller
             ->where('is_active', true)
             ->with(['images' => fn ($query) => $query->orderBy('sort_order')])
             ->withCount('variants')
+            ->withSum('variants as variants_stock', 'stock')
             ->withRatings();
     }
 
@@ -272,6 +274,7 @@ class StorefrontController extends Controller
             'price' => $product->price,
             'oldPrice' => $product->old_price,
             'image' => product_image_url($product->images->first(), 500, 625),
+            'inStock' => (int) ($product->variants_count > 0 ? $product->variants_stock : $product->stock) > 0,
             'rating' => $product->displayRating(
                 $product->reviews_avg_rating !== null ? (float) $product->reviews_avg_rating : null
             ),

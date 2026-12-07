@@ -88,6 +88,7 @@ class ProductController extends Controller
             ->where('id', '!=', $product->id)
             ->with(['images' => fn ($q) => $q->orderBy('sort_order')])
             ->withCount('variants')
+            ->withSum('variants as variants_stock', 'stock')
             ->withRatings();
 
         $related = $base()->where('category_id', $product->category_id)->inRandomOrder()->take($limit)->get();

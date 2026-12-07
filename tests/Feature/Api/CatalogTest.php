@@ -32,6 +32,7 @@ beforeEach(function () {
         $table->text('description')->nullable();
         $table->decimal('price', 12, 2)->default(0);
         $table->decimal('old_price', 12, 2)->nullable();
+        $table->unsignedInteger('stock')->default(0);
         $table->boolean('is_active')->default(true);
         $table->boolean('is_new')->default(false);
         $table->boolean('is_promo')->default(false);
@@ -51,6 +52,7 @@ beforeEach(function () {
     Schema::create('product_variants', function (Blueprint $table) {
         $table->id();
         $table->unsignedBigInteger('product_id');
+        $table->unsignedInteger('stock')->default(0);
         $table->timestamps();
     });
 
@@ -132,6 +134,7 @@ test('catalog API applies category and collection filters and returns product ca
         'name' => 'Vase récent',
         'slug' => 'vase-recent',
         'price' => 12000,
+        'stock' => 4,
         'is_active' => true,
         'is_new' => true,
     ]);
@@ -159,6 +162,7 @@ test('catalog API applies category and collection filters and returns product ca
         ->assertJsonPath('count', 1)
         ->assertJsonPath('currentPage', 1)
         ->assertJsonPath('products.0.slug', 'vase-recent')
+        ->assertJsonPath('products.0.inStock', true)
         ->assertJsonStructure(['navigation', 'subCategories', 'priceFloor', 'priceCeil', 'whatsappPhone']);
 });
 
@@ -198,6 +202,7 @@ test('search API applies the query and filters and returns paginated product car
         ->assertJsonPath('count', 1)
         ->assertJsonPath('currentPage', 1)
         ->assertJsonPath('products.0.slug', 'grand-vase')
+        ->assertJsonPath('products.0.inStock', false)
         ->assertJsonStructure(['navigation', 'priceFloor', 'priceCeil', 'whatsappPhone']);
 });
 
