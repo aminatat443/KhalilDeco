@@ -113,6 +113,8 @@
                 <li>Livraison</li>
                 <li>Retours</li>
                 <li>FAQ</li>
+                <li><a href="{{ route('privacy') }}" class="transition hover:text-primary">Politique de confidentialité</a></li>
+                <li><a href="{{ route('terms') }}" class="transition hover:text-primary">Conditions d’utilisation</a></li>
             </ul>
         </div>
 

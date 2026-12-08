@@ -6,7 +6,7 @@
 <div
     class="reduced-zoom-main mx-auto max-w-2xl px-6 py-16 sm:px-10"
     x-data="{
-        step: {{ $errors->has('payment_method') || $errors->has('coupon_code') ? 3 : (auth()->check() && $defaultAddress && $matchedDelivery ? 3 : (auth()->check() && $defaultAddress ? 2 : 1)) }},
+        step: {{ $errors->has('payment_method') || $errors->has('coupon_code') ? 3 : 1 }},
         deliveryId: {{ old('delivery_id', $matchedDelivery->id ?? 'null') }},
         deliveryFee: {{ old('delivery_id') ? ($deliveries->firstWhere('id', old('delivery_id'))?->fee ?? 0) : ($matchedDelivery->fee ?? 0) }},
         paymentMethod: '{{ old('payment_method', 'cod') }}',

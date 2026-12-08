@@ -58,6 +58,8 @@ use App\Http\Controllers\WaveController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::view('/confidentialite', 'legal.privacy')->name('privacy');
+Route::view('/conditions-utilisation', 'legal.terms')->name('terms');
 
 Route::post('/connexion', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login');
 Route::post('/inscription', [AuthController::class, 'register'])->middleware('throttle:5,1')->name('register');
