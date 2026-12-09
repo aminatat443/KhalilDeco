@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\StorefrontController;
 use App\Models\Product;
 use App\Models\ProductImage;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -24,7 +25,7 @@ class PublicContentPublisher
             && filled($disk['secret'] ?? null);
     }
 
-    public function publish(bool $uploadMedia = true, bool $overwriteMedia = false): bool
+    public function publish(bool $uploadMedia = true, bool $overwriteMedia = false, bool $allowShrink = false): bool
     {
         if (! $this->isConfigured()) {
             return false;
@@ -37,11 +38,6 @@ class PublicContentPublisher
 
         foreach ($images as $image) {
             $key = $this->imageKey($image);
-
-            if ($uploadMedia && ($overwriteMedia || ! Storage::disk('r2')->exists($key))) {
-                $this->uploadImage($image, $key);
-            }
-
             $imageUrls[$image->id] = Storage::disk('r2')->url($key);
         }
 
@@ -80,6 +76,7 @@ class PublicContentPublisher
                     'isNew' => $product->is_new,
                     'isPromo' => $product->is_promo,
                     'category' => [
+                        'id' => $product->category?->id,
                         'name' => $product->category?->name ?? '',
                         'slug' => $product->category?->slug ?? '',
                     ],
@@ -156,15 +153,55 @@ class PublicContentPublisher
         ];
         $json = json_encode($content, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
+        if (! $allowShrink && $this->wouldCauseCatastrophicShrink($content)) {
+            Log::warning('Publication R2 ignorée : le catalogue semble incomplet.', [
+                'products' => count($content['products']),
+                'categories' => count($content['home']['navigation'] ?? []),
+            ]);
+
+            return false;
+        }
+
+        if ($uploadMedia) {
+            foreach ($images as $image) {
+                $key = $this->imageKey($image);
+                if ($overwriteMedia || ! Storage::disk('r2')->exists($key)) {
+                    $this->uploadImage($image, $key);
+                }
+            }
+        }
+
         if (! Storage::disk('r2')->put(self::CONTENT_KEY, $json, [
             'visibility' => 'public',
             'ContentType' => 'application/json; charset=utf-8',
-            'CacheControl' => 'public, max-age=60, stale-while-revalidate=300',
+            'CacheControl' => 'no-cache, no-store, must-revalidate',
         ])) {
             throw new RuntimeException('Impossible de publier public-content.json dans Cloudflare R2.');
         }
 
         return true;
+    }
+
+    private function wouldCauseCatastrophicShrink(array $content): bool
+    {
+        $disk = Storage::disk('r2');
+        if (! $disk->exists(self::CONTENT_KEY)) {
+            return false;
+        }
+
+        try {
+            $previous = json_decode($disk->get(self::CONTENT_KEY), true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $exception) {
+            throw new RuntimeException('Le snapshot public existant dans R2 est invalide.', previous: $exception);
+        }
+
+        $previousProductCount = count($previous['products'] ?? []);
+        $nextProductCount = count($content['products'] ?? []);
+        $previousCategoryCount = count($previous['home']['navigation'] ?? []);
+        $nextCategoryCount = count($content['home']['navigation'] ?? []);
+
+        return ($previousProductCount >= 5 && $nextProductCount < $previousProductCount / 2)
+            || ($previousCategoryCount >= 3 && $nextCategoryCount < $previousCategoryCount / 2);
     }
 
     public function publishImage(ProductImage $image): bool

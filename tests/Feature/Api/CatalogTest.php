@@ -234,8 +234,16 @@ test('public content publisher copies product images to R2 and publishes a front
     Storage::fake('r2');
     $imageKey = "media/products/{$product->id}/{$image->id}.jpg";
     Storage::disk('r2')->put($imageKey, 'stale image content');
+    Storage::disk('r2')->put('public-content.json', json_encode([
+        'products' => array_fill(0, 10, []),
+        'home' => ['navigation' => [['slug' => 'one'], ['slug' => 'two'], ['slug' => 'three']]],
+    ]));
 
-    expect(app(PublicContentPublisher::class)->publish(overwriteMedia: true))->toBeTrue();
+    $publisher = app(PublicContentPublisher::class);
+    expect($publisher->publish(overwriteMedia: true))->toBeFalse()
+        ->and(Storage::disk('r2')->get($imageKey))->toBe('stale image content');
+
+    expect($publisher->publish(overwriteMedia: true, allowShrink: true))->toBeTrue();
     Storage::disk('r2')->assertExists($imageKey);
     expect(Storage::disk('r2')->get($imageKey))->toBe('image content');
 
